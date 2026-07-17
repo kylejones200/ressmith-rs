@@ -15,6 +15,7 @@ pub mod frame;
 pub mod io;
 pub mod leakage;
 pub mod multiphase;
+pub mod physics;
 pub mod portfolio;
 pub mod runner;
 pub mod scenario;

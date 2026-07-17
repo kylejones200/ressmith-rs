@@ -13,6 +13,7 @@ pub mod ensemble;
 pub mod error;
 pub mod fit;
 pub mod models;
+pub mod physics;
 pub mod preprocess;
 pub mod reserves;
 pub mod segmented;

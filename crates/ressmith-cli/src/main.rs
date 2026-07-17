@@ -127,12 +127,7 @@ fn load_single_well(input: &Path) -> anyhow::Result<(String, ressmith_flow::Well
     Ok(wells.remove(0))
 }
 
-fn cmd_fit(
-    input: &Path,
-    model: &str,
-    phase: &str,
-    output: Option<PathBuf>,
-) -> anyhow::Result<()> {
+fn cmd_fit(input: &Path, model: &str, phase: &str, output: Option<PathBuf>) -> anyhow::Result<()> {
     let (well_id, frame) = load_single_well(input)?;
     let kind = ModelKind::parse(model)?;
     let opts = FitForecastOptions {

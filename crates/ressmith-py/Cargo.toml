@@ -1,6 +1,6 @@
 [package]
 name = "ressmith-py"
-description = "PyO3 bindings for the ressmith engine (built in milestone M5)"
+description = "PyO3 bindings for the ressmith drop-in Python package"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,8 +8,17 @@ repository.workspace = true
 authors.workspace = true
 
 [lib]
-name = "ressmith_engine"
-crate-type = ["cdylib", "rlib"]
+name = "_engine"
+crate-type = ["cdylib"]
+
+[features]
+default = []
+extension-module = ["pyo3/extension-module"]
 
 [dependencies]
+ressmith-core = { workspace = true }
 ressmith-flow = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+pyo3 = { version = "0.24", features = ["abi3-py39"] }
+numpy = "0.24"

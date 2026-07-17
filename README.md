@@ -12,7 +12,21 @@ warts by construction.
 | `ressmith-core` | The kernel: decline models, fitting, reserves, economics, diagnostics, uncertainty. No IO, no parallelism. |
 | `ressmith-flow` | Workflows (fit→forecast→econ, portfolio, backtesting, scenarios), CSV/config IO, rayon field runner. |
 | `ressmith-cli` | `ressmith` binary: `fit | forecast | batch | report`. |
-| `ressmith-py` | PyO3 bindings, published as the `ressmith-engine` wheel. |
+| `ressmith-py` | PyO3 bindings embedded in the drop-in `ressmith` wheel as `ressmith._engine`. |
+
+## Python package
+
+This repository builds the drop-in Python package:
+
+```sh
+maturin develop
+python -c "import ressmith; print(ressmith.__version__)"
+```
+
+The pure-Python compatibility package lives in `python/ressmith` and preserves
+the original import surface, including plotting and `ml_forecast` modules behind
+their optional dependencies. Native Rust entry points are available through
+`ressmith.native` and the compiled extension `ressmith._engine`.
 
 ## Parity with the Python oracle
 
@@ -52,6 +66,25 @@ cd ~/ressmith && uv run python ~/ressmith-rs/parity/generate_fixtures.py
 Core first: decline models (9), fitting, segmented declines, EUR/reserves,
 economics, diagnostics, ensemble/Monte-Carlo, preprocessing, and the
 fit→forecast→econ workflow layer. Reservoir physics (IPR/VLP/PVT, material
-balance, RTA, rel-perm, …) staged later as `core::physics::*`. The Python
-`ml_forecast` subpackage (torch/transformers wrappers) is intentionally not
-ported.
+balance, RTA, rel-perm, coning, EOR, interference, pressure normalization,
+production operations, and well-test helpers) lives under `core::physics::*`,
+with workflow bundles in `ressmith-flow::physics`.
+
+The 0.4.0 petrosmith consolidation is also represented in Rust:
+volumetrics, drilling, drilling fluids, formation pressure, rock mechanics,
+well control, and geostats variogram kernels, plus kick / formation-pressure
+flow studies. The corresponding Python primitives/workflows remain available
+for full drop-in parity. The Python `ml_forecast` subpackage
+(torch/transformers wrappers) is retained as Python compatibility code rather
+than rewritten in Rust.
+
+## Verification
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+maturin build --release --out dist
+python -m pip install dist/*.whl
+pytest python/tests
+```
