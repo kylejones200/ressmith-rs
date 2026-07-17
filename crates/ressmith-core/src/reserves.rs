@@ -5,7 +5,7 @@
 //! Defaults mirror Python: `t_max = 360.0` (months), `econ_limit = 10.0`.
 
 use crate::error::CoreError;
-use crate::models::{DeclineModel, ModelKind};
+use crate::models::DeclineModel;
 
 pub const DEFAULT_T_MAX: f64 = 360.0;
 pub const DEFAULT_ECON_LIMIT: f64 = 10.0;

@@ -60,7 +60,7 @@ pub fn smooth_rate(rate: &[f64], window: usize, method: SmoothMethod, center: bo
     // pandas center=True shifts the trailing-window result left by
     // offset = (window - 1) / 2 (integer division): label i takes the
     // trailing window ending at i + offset.
-    for i in 0..n {
+    for (i, slot) in out.iter_mut().enumerate() {
         let (start, end) = if center {
             let offset = (window as i64 - 1) / 2;
             let end = i as i64 + offset + 1;
@@ -72,7 +72,7 @@ pub fn smooth_rate(rate: &[f64], window: usize, method: SmoothMethod, center: bo
             continue;
         }
         let slice = &rate[start as usize..end as usize];
-        out[i] = match method {
+        *slot = match method {
             SmoothMethod::Mean => slice.iter().sum::<f64>() / window as f64,
             SmoothMethod::Median => median(slice),
         };
