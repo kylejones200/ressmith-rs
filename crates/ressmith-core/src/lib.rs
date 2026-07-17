@@ -7,9 +7,13 @@
 //! Numerical contracts are locked to the Python `ressmith` oracle via
 //! golden fixtures in `parity/fixtures` (see `tests/parity.rs`).
 
+pub mod diagnostics;
+pub mod econ;
 pub mod error;
 pub mod fit;
 pub mod models;
+pub mod preprocess;
+pub mod reserves;
 pub mod segmented;
 pub mod types;
 

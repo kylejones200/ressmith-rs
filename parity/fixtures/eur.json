@@ -1,0 +1,420 @@
+{
+ "family": "eur",
+ "cases": [
+  {
+   "name": "eur_exp_qi1000.0_di0.005_tmax360.0_econ10.0",
+   "inputs": {
+    "kind": "exponential",
+    "qi": 1000.0,
+    "di": 0.005,
+    "t_max": 360.0,
+    "econ_limit": 10.0
+   },
+   "expected": {
+    "eur": 166940.2223556827
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_harm_qi1000.0_di0.005_tmax360.0_econ10.0",
+   "inputs": {
+    "kind": "harmonic",
+    "qi": 1000.0,
+    "di": 0.005,
+    "t_max": 360.0,
+    "econ_limit": 10.0
+   },
+   "expected": {
+    "eur": 205923.8834362316
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_hyp_qi1000.0_di0.005_b0.3_tmax360.0_econ10.0",
+   "inputs": {
+    "kind": "hyperbolic",
+    "qi": 1000.0,
+    "di": 0.005,
+    "b": 0.3,
+    "t_max": 360.0,
+    "econ_limit": 10.0
+   },
+   "expected": {
+    "eur": 181390.43547208165
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_hyp_qi1000.0_di0.005_b0.7_tmax360.0_econ10.0",
+   "inputs": {
+    "kind": "hyperbolic",
+    "qi": 1000.0,
+    "di": 0.005,
+    "b": 0.7,
+    "t_max": 360.0,
+    "econ_limit": 10.0
+   },
+   "expected": {
+    "eur": 196612.4192694114
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_hyp_qi1000.0_di0.005_b0.9999995_tmax360.0_econ10.0",
+   "inputs": {
+    "kind": "hyperbolic",
+    "qi": 1000.0,
+    "di": 0.005,
+    "b": 0.9999995,
+    "t_max": 360.0,
+    "econ_limit": 10.0
+   },
+   "expected": {
+    "eur": 205923.8834362316
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_exp_qi1000.0_di0.005_tmax360.0_econ0.0",
+   "inputs": {
+    "kind": "exponential",
+    "qi": 1000.0,
+    "di": 0.005,
+    "t_max": 360.0,
+    "econ_limit": 0.0
+   },
+   "expected": {
+    "eur": 166940.2223556827
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_harm_qi1000.0_di0.005_tmax360.0_econ0.0",
+   "inputs": {
+    "kind": "harmonic",
+    "qi": 1000.0,
+    "di": 0.005,
+    "t_max": 360.0,
+    "econ_limit": 0.0
+   },
+   "expected": {
+    "eur": 205923.8834362316
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_hyp_qi1000.0_di0.005_b0.3_tmax360.0_econ0.0",
+   "inputs": {
+    "kind": "hyperbolic",
+    "qi": 1000.0,
+    "di": 0.005,
+    "b": 0.3,
+    "t_max": 360.0,
+    "econ_limit": 0.0
+   },
+   "expected": {
+    "eur": 181390.43547208165
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_hyp_qi1000.0_di0.005_b0.7_tmax360.0_econ0.0",
+   "inputs": {
+    "kind": "hyperbolic",
+    "qi": 1000.0,
+    "di": 0.005,
+    "b": 0.7,
+    "t_max": 360.0,
+    "econ_limit": 0.0
+   },
+   "expected": {
+    "eur": 196612.4192694114
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_hyp_qi1000.0_di0.005_b0.9999995_tmax360.0_econ0.0",
+   "inputs": {
+    "kind": "hyperbolic",
+    "qi": 1000.0,
+    "di": 0.005,
+    "b": 0.9999995,
+    "t_max": 360.0,
+    "econ_limit": 0.0
+   },
+   "expected": {
+    "eur": 205923.8834362316
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_exp_qi500.0_di0.05_tmax120.0_econ50.0",
+   "inputs": {
+    "kind": "exponential",
+    "qi": 500.0,
+    "di": 0.05,
+    "t_max": 120.0,
+    "econ_limit": 50.0
+   },
+   "expected": {
+    "eur": 9000.0
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_harm_qi500.0_di0.05_tmax120.0_econ50.0",
+   "inputs": {
+    "kind": "harmonic",
+    "qi": 500.0,
+    "di": 0.05,
+    "t_max": 120.0,
+    "econ_limit": 50.0
+   },
+   "expected": {
+    "eur": 19459.101490553134
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_hyp_qi500.0_di0.05_b0.3_tmax120.0_econ50.0",
+   "inputs": {
+    "kind": "hyperbolic",
+    "qi": 500.0,
+    "di": 0.05,
+    "b": 0.3,
+    "t_max": 120.0,
+    "econ_limit": 50.0
+   },
+   "expected": {
+    "eur": 11435.339550044459
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_hyp_qi500.0_di0.05_b0.7_tmax120.0_econ50.0",
+   "inputs": {
+    "kind": "hyperbolic",
+    "qi": 500.0,
+    "di": 0.05,
+    "b": 0.7,
+    "t_max": 120.0,
+    "econ_limit": 50.0
+   },
+   "expected": {
+    "eur": 16627.092212424257
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_hyp_qi500.0_di0.05_b0.9999995_tmax120.0_econ50.0",
+   "inputs": {
+    "kind": "hyperbolic",
+    "qi": 500.0,
+    "di": 0.05,
+    "b": 0.9999995,
+    "t_max": 120.0,
+    "econ_limit": 50.0
+   },
+   "expected": {
+    "eur": 19459.101490553134
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_exp_qi8.0_di0.01_tmax360.0_econ10.0",
+   "inputs": {
+    "kind": "exponential",
+    "qi": 8.0,
+    "di": 0.01,
+    "t_max": 360.0,
+    "econ_limit": 10.0
+   },
+   "expected": {
+    "eur": 0.0
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_harm_qi8.0_di0.01_tmax360.0_econ10.0",
+   "inputs": {
+    "kind": "harmonic",
+    "qi": 8.0,
+    "di": 0.01,
+    "t_max": 360.0,
+    "econ_limit": 10.0
+   },
+   "expected": {
+    "eur": 0.0
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_hyp_qi8.0_di0.01_b0.3_tmax360.0_econ10.0",
+   "inputs": {
+    "kind": "hyperbolic",
+    "qi": 8.0,
+    "di": 0.01,
+    "b": 0.3,
+    "t_max": 360.0,
+    "econ_limit": 10.0
+   },
+   "expected": {
+    "eur": 0.0
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_hyp_qi8.0_di0.01_b0.7_tmax360.0_econ10.0",
+   "inputs": {
+    "kind": "hyperbolic",
+    "qi": 8.0,
+    "di": 0.01,
+    "b": 0.7,
+    "t_max": 360.0,
+    "econ_limit": 10.0
+   },
+   "expected": {
+    "eur": 0.0
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_hyp_qi8.0_di0.01_b0.9999995_tmax360.0_econ10.0",
+   "inputs": {
+    "kind": "hyperbolic",
+    "qi": 8.0,
+    "di": 0.01,
+    "b": 0.9999995,
+    "t_max": 360.0,
+    "econ_limit": 10.0
+   },
+   "expected": {
+    "eur": 0.0
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_exp_qi1000000.0_di1e-06_tmax1000000.0_econ10.0",
+   "inputs": {
+    "kind": "exponential",
+    "qi": 1000000.0,
+    "di": 1e-06,
+    "t_max": 1000000.0,
+    "econ_limit": 10.0
+   },
+   "expected": {
+    "eur": 632120558828.5576
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_harm_qi1000000.0_di1e-06_tmax1000000.0_econ10.0",
+   "inputs": {
+    "kind": "harmonic",
+    "qi": 1000000.0,
+    "di": 1e-06,
+    "t_max": 1000000.0,
+    "econ_limit": 10.0
+   },
+   "expected": {
+    "eur": 693147180559.9453
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_hyp_qi1000000.0_di1e-06_b0.3_tmax1000000.0_econ10.0",
+   "inputs": {
+    "kind": "hyperbolic",
+    "qi": 1000000.0,
+    "di": 1e-06,
+    "b": 0.3,
+    "t_max": 1000000.0,
+    "econ_limit": 10.0
+   },
+   "expected": {
+    "eur": 654048751416.5859
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_hyp_qi1000000.0_di1e-06_b0.7_tmax1000000.0_econ10.0",
+   "inputs": {
+    "kind": "hyperbolic",
+    "qi": 1000000.0,
+    "di": 1e-06,
+    "b": 0.7,
+    "t_max": 1000000.0,
+    "econ_limit": 10.0
+   },
+   "expected": {
+    "eur": 678025223856.6879
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  },
+  {
+   "name": "eur_hyp_qi1000000.0_di1e-06_b0.9999995_tmax1000000.0_econ10.0",
+   "inputs": {
+    "kind": "hyperbolic",
+    "qi": 1000000.0,
+    "di": 1e-06,
+    "b": 0.9999995,
+    "t_max": 1000000.0,
+    "econ_limit": 10.0
+   },
+   "expected": {
+    "eur": 693147180559.9453
+   },
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "comparison": "allclose"
+  }
+ ]
+}

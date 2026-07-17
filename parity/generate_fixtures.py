@@ -236,12 +236,182 @@ def family_fits() -> dict:
     return {"family": "fits", "cases": cases}
 
 
+def family_eur() -> dict:
+    from ressmith.primitives import reserves as rv
+
+    cases = []
+    grid = [
+        (1000.0, 0.005, 360.0, 10.0),
+        (1000.0, 0.005, 360.0, 0.0),
+        (500.0, 0.05, 120.0, 50.0),
+        (8.0, 0.01, 360.0, 10.0),   # econ_limit >= qi -> 0
+        (1e6, 1e-6, 1e6, 10.0),
+    ]
+    for qi, di, t_max, econ in grid:
+        cases.append({
+            "name": f"eur_exp_qi{qi}_di{di}_tmax{t_max}_econ{econ}",
+            "inputs": {"kind": "exponential", "qi": qi, "di": di, "t_max": t_max, "econ_limit": econ},
+            "expected": {"eur": float(rv.calculate_eur_exponential(qi, di, t_max, econ))},
+            "rtol": 1e-12, "atol": 0.0, "comparison": "allclose",
+        })
+        cases.append({
+            "name": f"eur_harm_qi{qi}_di{di}_tmax{t_max}_econ{econ}",
+            "inputs": {"kind": "harmonic", "qi": qi, "di": di, "t_max": t_max, "econ_limit": econ},
+            "expected": {"eur": float(rv.calculate_eur_harmonic(qi, di, t_max, econ))},
+            "rtol": 1e-12, "atol": 0.0, "comparison": "allclose",
+        })
+        for b in [0.3, 0.7, 0.9999995]:
+            cases.append({
+                "name": f"eur_hyp_qi{qi}_di{di}_b{b}_tmax{t_max}_econ{econ}",
+                "inputs": {"kind": "hyperbolic", "qi": qi, "di": di, "b": b, "t_max": t_max, "econ_limit": econ},
+                "expected": {"eur": float(rv.calculate_eur_hyperbolic(qi, di, b, t_max, econ))},
+                "rtol": 1e-12, "atol": 0.0, "comparison": "allclose",
+            })
+    return {"family": "eur", "cases": cases}
+
+
+def _cashflow_cases() -> list[tuple[str, np.ndarray]]:
+    rng = np.random.default_rng(42)
+    cases = []
+    for n, name in [(24, "short"), (120, "mid"), (360, "long")]:
+        rates = 500.0 * np.exp(-0.01 * np.arange(n)) * (1 + rng.normal(0, 0.02, n))
+        cf = rates * 70.0 - 5000.0
+        cf[0] -= 2_000_000.0
+        cases.append((name, cf))
+    cases.append(("all_negative", -np.abs(rng.normal(1000, 100, 36))))
+    return cases
+
+
+def family_npv() -> dict:
+    """NPV parity against the canonical decline_curve kernel at 1e-12."""
+    from decline_curve.economics import npv_from_cashflow
+
+    cases = []
+    for name, cf in _cashflow_cases():
+        for rate in [0.0, 0.05, 0.10, 0.25]:
+            cases.append({
+                "name": f"npv_{name}_r{rate}",
+                "inputs": {"net_cashflow": _tolist(cf), "annual_rate": rate, "periods_per_year": 12},
+                "expected": {"npv": float(npv_from_cashflow(cf, rate))},
+                "rtol": 1e-12, "atol": 0.0, "comparison": "allclose",
+            })
+    return {"family": "npv", "cases": cases}
+
+
+def family_irr() -> dict:
+    """IRR against ressmith's brentq+grid implementation. Roots agree to
+    1e-6 (different root-finder trajectories); None must match None."""
+    from ressmith.primitives.economics import irr as py_irr
+
+    cases = []
+    for name, cf in _cashflow_cases():
+        value = py_irr(cf)
+        cases.append({
+            "name": f"irr_{name}",
+            "inputs": {"net_cashflow": _tolist(cf), "periods_per_year": 12},
+            "expected": {"irr": None if value is None else float(value)},
+            "rtol": 1e-6, "atol": 1e-9, "comparison": "allclose",
+        })
+    return {"family": "irr", "cases": cases}
+
+
+def _scalar(v: float):
+    v = float(v)
+    if np.isfinite(v):
+        return v
+    if np.isnan(v):
+        return "nan"
+    return "inf" if v > 0 else "-inf"
+
+
+def family_diagnostics() -> dict:
+    from ressmith.primitives.diagnostics import compute_diagnostics
+
+    rng = np.random.default_rng(7)
+    cases = []
+    for n, label in [(6, "tiny"), (48, "normal")]:
+        q_obs = 800.0 * np.exp(-0.02 * np.arange(n)) * (1 + rng.normal(0, 0.05, n))
+        q_pred = 780.0 * np.exp(-0.019 * np.arange(n))
+        d = compute_diagnostics(q_obs, q_pred)
+        cases.append({
+            "name": f"diag_{label}",
+            "inputs": {"q_obs": _tolist(q_obs), "q_pred": _tolist(q_pred)},
+            "expected": {
+                "rmse": d.rmse, "mae": d.mae, "mape": _scalar(d.mape), "r_squared": d.r_squared,
+                "flags": {k: bool(v) for k, v in d.quality_flags.items()},
+            },
+            "rtol": 1e-12, "atol": 0.0, "comparison": "allclose",
+        })
+    # All-zero observations: MAPE must be inf.
+    q_obs = np.zeros(10)
+    q_pred = np.ones(10)
+    d = compute_diagnostics(q_obs, q_pred)
+    cases.append({
+        "name": "diag_zero_obs",
+        "inputs": {"q_obs": _tolist(q_obs), "q_pred": _tolist(q_pred)},
+        "expected": {
+            "rmse": d.rmse, "mae": d.mae, "mape": _scalar(d.mape), "r_squared": d.r_squared,
+            "flags": {k: bool(v) for k, v in d.quality_flags.items()},
+        },
+        "rtol": 1e-12, "atol": 0.0, "comparison": "allclose",
+    })
+    return {"family": "diagnostics", "cases": cases}
+
+
+def family_preprocess() -> dict:
+    import pandas as pd
+    from ressmith.primitives.preprocessing import (
+        compute_cum_from_rate,
+        compute_rate_from_cum,
+        smooth_rate,
+    )
+
+    rng = np.random.default_rng(11)
+    idx = pd.date_range("2021-01-31", periods=30, freq="ME")
+    t_days = (idx - idx[0]).days.values.astype(float)
+    rate = 900.0 * np.exp(-0.004 * t_days) * (1 + rng.normal(0, 0.04, 30))
+    cum = compute_cum_from_rate(idx, rate)
+    back = compute_rate_from_cum(idx, cum)
+
+    cases = [
+        {
+            "name": "cum_from_rate_monthly",
+            "inputs": {"op": "cum_from_rate", "t": _tolist(t_days), "values": _tolist(rate)},
+            "expected": {"out": _tolist(cum)},
+            "rtol": 1e-12, "atol": 0.0, "comparison": "allclose",
+        },
+        {
+            "name": "rate_from_cum_monthly",
+            "inputs": {"op": "rate_from_cum", "t": _tolist(t_days), "values": _tolist(cum)},
+            "expected": {"out": _tolist(back)},
+            "rtol": 1e-12, "atol": 0.0, "comparison": "allclose",
+        },
+    ]
+    for window in [3, 4]:
+        for method in ["median", "mean"]:
+            for center in [False, True]:
+                out = smooth_rate(rate, window=window, method=method, center=center)
+                cases.append({
+                    "name": f"smooth_{method}_w{window}_center{center}",
+                    "inputs": {"op": "smooth", "t": _tolist(t_days), "values": _tolist(rate),
+                                "window": window, "method": method, "center": center},
+                    "expected": {"out": _tolist(np.asarray(out, dtype=float))},
+                    "rtol": 1e-12, "atol": 0.0, "comparison": "allclose",
+                })
+    return {"family": "preprocess", "cases": cases}
+
+
 FAMILIES = {
     "arps_rates": family_arps_rates,
     "arps_cums": family_arps_cums,
     "advanced_rates": family_advanced_rates,
     "variant_rates": family_variant_rates,
     "fits": family_fits,
+    "eur": family_eur,
+    "npv": family_npv,
+    "irr": family_irr,
+    "diagnostics": family_diagnostics,
+    "preprocess": family_preprocess,
 }
 
 

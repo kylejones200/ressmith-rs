@@ -11,8 +11,12 @@ use std::path::PathBuf;
 use serde::Deserialize;
 use serde_json::Value;
 
+use ressmith_core::diagnostics::compute_diagnostics;
+use ressmith_core::econ::{irr_of_cashflow, npv_of_cashflow};
 use ressmith_core::fit::{fit_decline, FitOptions};
 use ressmith_core::models::{advanced, arps, switch, variants, DeclineModel, ModelKind};
+use ressmith_core::preprocess::{cum_from_rate, rate_from_cum, smooth_rate, SmoothMethod};
+use ressmith_core::reserves::{eur_exponential, eur_harmonic, eur_hyperbolic};
 
 #[derive(Deserialize)]
 struct FixtureFile {
@@ -227,6 +231,148 @@ fn params_of(model: &DeclineModel) -> HashMap<&'static str, f64> {
     map
 }
 
+fn scalar_close(actual: f64, expected: f64, rtol: f64, atol: f64, label: &str) {
+    if !expected.is_finite() {
+        assert!(
+            actual == expected || (actual.is_nan() && expected.is_nan()),
+            "{label}: {actual} vs non-finite oracle {expected}"
+        );
+        return;
+    }
+    assert!(
+        (actual - expected).abs() <= atol + rtol * expected.abs(),
+        "{label}: {actual} vs {expected}"
+    );
+}
+
+fn check_eur_case(case: &Case) {
+    let i = &case.inputs;
+    let (qi, di) = (f(i, "qi"), f(i, "di"));
+    let (t_max, econ) = (f(i, "t_max"), f(i, "econ_limit"));
+    let actual = match i["kind"].as_str().unwrap() {
+        "exponential" => eur_exponential(qi, di, t_max, econ),
+        "harmonic" => eur_harmonic(qi, di, t_max, econ),
+        "hyperbolic" => eur_hyperbolic(qi, di, f(i, "b"), t_max, econ),
+        other => panic!("unknown EUR kind {other}"),
+    }
+    .unwrap();
+    scalar_close(
+        actual,
+        f(&case.expected, "eur"),
+        case.rtol,
+        case.atol,
+        &case.name,
+    );
+}
+
+fn check_npv_case(case: &Case) {
+    let cf = f64s(&case.inputs["net_cashflow"]);
+    let rate = f(&case.inputs, "annual_rate");
+    let ppy = case.inputs["periods_per_year"].as_u64().unwrap() as u32;
+    let actual = npv_of_cashflow(&cf, rate, ppy);
+    scalar_close(
+        actual,
+        f(&case.expected, "npv"),
+        case.rtol,
+        case.atol,
+        &case.name,
+    );
+}
+
+fn check_irr_case(case: &Case) {
+    let cf = f64s(&case.inputs["net_cashflow"]);
+    let ppy = case.inputs["periods_per_year"].as_u64().unwrap() as u32;
+    let actual = irr_of_cashflow(&cf, ppy);
+    match case.expected["irr"].as_f64() {
+        Some(expected) => {
+            let actual =
+                actual.unwrap_or_else(|| panic!("{}: Rust found no IRR, oracle did", case.name));
+            scalar_close(actual, expected, case.rtol, case.atol, &case.name);
+        }
+        None => assert!(
+            actual.is_none(),
+            "{}: oracle has no IRR, Rust found {actual:?}",
+            case.name
+        ),
+    }
+}
+
+fn check_diagnostics_case(case: &Case) {
+    let q_obs = f64s(&case.inputs["q_obs"]);
+    let q_pred = f64s(&case.inputs["q_pred"]);
+    let d = compute_diagnostics(&q_obs, &q_pred).unwrap();
+    let e = &case.expected;
+    scalar_close(
+        d.metrics.rmse,
+        f(e, "rmse"),
+        case.rtol,
+        case.atol,
+        &format!("{}:rmse", case.name),
+    );
+    scalar_close(
+        d.metrics.mae,
+        f(e, "mae"),
+        case.rtol,
+        case.atol,
+        &format!("{}:mae", case.name),
+    );
+    scalar_close(
+        d.metrics.mape,
+        match &e["mape"] {
+            Value::String(s) if s == "inf" => f64::INFINITY,
+            v => v.as_f64().unwrap(),
+        },
+        case.rtol,
+        case.atol,
+        &format!("{}:mape", case.name),
+    );
+    scalar_close(
+        d.metrics.r_squared,
+        f(e, "r_squared"),
+        case.rtol,
+        case.atol,
+        &format!("{}:r2", case.name),
+    );
+    let flags = e["flags"].as_object().unwrap();
+    let actual_flags = [
+        (
+            "has_negative_predictions",
+            Some(d.flags.has_negative_predictions),
+        ),
+        ("mostly_declining", d.flags.mostly_declining),
+        ("low_bias", d.flags.low_bias),
+        ("few_outliers", d.flags.few_outliers),
+        ("good_r_squared", Some(d.flags.good_r_squared)),
+    ];
+    for (key, actual) in actual_flags {
+        if let Some(expected) = flags.get(key).and_then(|v| v.as_bool()) {
+            assert_eq!(actual, Some(expected), "{}: flag {key}", case.name);
+        }
+    }
+}
+
+fn check_preprocess_case(case: &Case) {
+    let i = &case.inputs;
+    let t = f64s(&i["t"]);
+    let values = f64s(&i["values"]);
+    let actual = match i["op"].as_str().unwrap() {
+        "cum_from_rate" => cum_from_rate(&t, &values).unwrap(),
+        "rate_from_cum" => rate_from_cum(&t, &values).unwrap(),
+        "smooth" => {
+            let window = i["window"].as_u64().unwrap() as usize;
+            let method = match i["method"].as_str().unwrap() {
+                "median" => SmoothMethod::Median,
+                "mean" => SmoothMethod::Mean,
+                other => panic!("unknown method {other}"),
+            };
+            smooth_rate(&values, window, method, i["center"].as_bool().unwrap())
+        }
+        other => panic!("unknown op {other}"),
+    };
+    let expected = f64s(&case.expected["out"]);
+    assert_allclose(&actual, &expected, case.rtol, case.atol, &case.name);
+}
+
 #[test]
 fn golden_fixtures() {
     let dir = fixtures_dir();
@@ -246,6 +392,11 @@ fn golden_fixtures() {
                 "arps_rates" | "advanced_rates" | "variant_rates" => check_rate_case(case),
                 "arps_cums" => check_cum_case(case),
                 "fits" => check_fit_case(case),
+                "eur" => check_eur_case(case),
+                "npv" => check_npv_case(case),
+                "irr" => check_irr_case(case),
+                "diagnostics" => check_diagnostics_case(case),
+                "preprocess" => check_preprocess_case(case),
                 other => panic!("unhandled fixture family: {other} (add a checker)"),
             }
             total += 1;
