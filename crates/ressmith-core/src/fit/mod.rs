@@ -221,9 +221,11 @@ where
     const MAX_RESTARTS: usize = 5;
     const REL_IMPROVEMENT_FLOOR: f64 = 1e-10;
 
-    let mut best = minimize(objective, x0, bounds, max_iters);
+    let mut best = minimize(objective, x0, bounds, max_iters)
+        .expect("nelder_mead bounds must match x0 (caller invariant)");
     for _ in 0..MAX_RESTARTS {
-        let next = minimize(objective, &best.x, bounds, max_iters);
+        let next = minimize(objective, &best.x, bounds, max_iters)
+            .expect("nelder_mead bounds must match x0 (caller invariant)");
         let improved = next.fx < best.fx - REL_IMPROVEMENT_FLOOR * (1.0 + best.fx.abs());
         if next.fx < best.fx {
             best = next;

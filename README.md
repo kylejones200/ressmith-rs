@@ -2,8 +2,7 @@
 
 Rust-native rebuild of [ressmith](https://github.com/kylejones200/ressmith) — reservoir-engineering
 workflows on a pure numerical kernel. Not a line-by-line port: a restructure
-that keeps the Python library's numerical contracts and fixes its structural
-warts by construction.
+that keeps the Python library's numerical contracts and fixes its structural warts by construction.
 
 ## Workspace
 
@@ -42,6 +41,9 @@ kernel against them:
   optimizer is bounded Nelder–Mead with restarts + grid polish instead of
   L-BFGS-B, so parameter trajectories differ; the fit quality may not regress.
 - NPV: 1e-12 relative against `decline_curve.economics.npv_from_cashflow`.
+- Physics kernels (IPR, PVT closed forms, volumetrics, drilling, well
+  control, geostats, rock mechanics, rel-perm, coning, EOR, interference,
+  formation pressure): 1e-12 relative against the Python primitives.
 
 Regenerate fixtures:
 

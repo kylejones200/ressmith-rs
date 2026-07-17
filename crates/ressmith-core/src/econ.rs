@@ -157,14 +157,23 @@ pub fn irr_of_cashflow(net_cashflow: &[f64], periods_per_year: u32) -> Option<f6
     let rates = crate::fit::linspace::linspace(-0.9, 2.0, 1000);
     let npvs: Vec<f64> = rates.iter().map(|&r| npv_at(r)).collect();
     for i in 0..npvs.len() - 1 {
-        if npvs[i].signum() != npvs[i + 1].signum() {
-            let (r1, r2) = (rates[i], rates[i + 1]);
-            let (n1, n2) = (npvs[i], npvs[i + 1]);
-            if n2 != n1 {
-                return Some(r1 - n1 * (r2 - r1) / (n2 - n1));
-            }
+        let (n1, n2) = (npvs[i], npvs[i + 1]);
+        // Product ≤ 0 brackets a root (including exact zeros). Prefer this
+        // over signum(), which never returns 0 and treats ±0.0 as ±1.0.
+        if !(n1.is_finite() && n2.is_finite()) || n1 * n2 > 0.0 {
+            continue;
+        }
+        let (r1, r2) = (rates[i], rates[i + 1]);
+        if n1 == 0.0 {
             return Some(r1);
         }
+        if n2 == 0.0 {
+            return Some(r2);
+        }
+        if n2 != n1 {
+            return Some(r1 - n1 * (r2 - r1) / (n2 - n1));
+        }
+        return Some(r1);
     }
     None
 }
