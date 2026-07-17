@@ -8,8 +8,10 @@
 //! Parity with scipy is behavioral, not bitwise: the fit pipeline holds the
 //! SSE-dominance contract (see `fit::mod`), not parameter-level identity.
 
+use crate::error::CoreError;
 use crate::fit::bounds::Bound;
 
+#[derive(Debug)]
 pub struct NelderMeadResult {
     pub x: Vec<f64>,
     pub fx: f64,
@@ -31,12 +33,26 @@ fn project(x: &mut [f64], bounds: &[Bound]) {
 }
 
 /// Minimize `f` over the box `bounds`, starting from `x0` (projected).
-pub fn minimize<F>(f: F, x0: &[f64], bounds: &[Bound], max_iters: usize) -> NelderMeadResult
+///
+/// Returns `Err` when `bounds.len() != x0.len()` — a real check (not
+/// `debug_assert`) because this function is public and a length mismatch
+/// would otherwise index out of bounds in release builds.
+pub fn minimize<F>(
+    f: F,
+    x0: &[f64],
+    bounds: &[Bound],
+    max_iters: usize,
+) -> Result<NelderMeadResult, CoreError>
 where
     F: Fn(&[f64]) -> f64,
 {
     let n = x0.len();
-    debug_assert_eq!(bounds.len(), n);
+    if bounds.len() != n {
+        return Err(CoreError::InvalidInput(format!(
+            "nelder_mead: bounds length {} != x0 length {n}",
+            bounds.len()
+        )));
+    }
 
     // Initial simplex: scipy-style perturbations of x0.
     let mut simplex: Vec<Vec<f64>> = Vec::with_capacity(n + 1);
@@ -166,13 +182,37 @@ where
             .partial_cmp(&fvals[b])
             .unwrap_or(std::cmp::Ordering::Greater)
     });
-    NelderMeadResult {
+    Ok(NelderMeadResult {
         x: simplex[order[0]].clone(),
         fx: fvals[order[0]],
         converged,
-    }
+    })
 }
 
 fn norm(x: &[f64]) -> f64 {
     x.iter().map(|v| v * v).sum::<f64>().sqrt()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fit::bounds::Bound;
+
+    #[test]
+    fn rejects_bounds_length_mismatch() {
+        let err = minimize(|x| x[0] * x[0], &[1.0, 2.0], &[Bound::new(0.0, 10.0)], 10).unwrap_err();
+        assert!(err.to_string().contains("bounds length"));
+    }
+
+    #[test]
+    fn accepts_matching_bounds() {
+        let result = minimize(
+            |x| (x[0] - 3.0).powi(2),
+            &[0.0],
+            &[Bound::new(-10.0, 10.0)],
+            200,
+        )
+        .unwrap();
+        assert!((result.x[0] - 3.0).abs() < 1e-3);
+    }
 }

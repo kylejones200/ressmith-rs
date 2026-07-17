@@ -37,11 +37,12 @@ pub fn calculate_shear_modulus(vs: f64, density: f64) -> f64 {
 }
 
 pub fn ucs_from_sonic(dt_compressional: f64) -> f64 {
-    // Default correlation: UCS ≈ 1200 * exp(-0.036 * dt) * 1000 (psi scale)
+    // Default correlation: UCS = 10^(6.0 - log10(dt)) = 1e6 / dt (psi).
+    // Matches `ressmith.primitives.rock_mechanics.ucs_from_sonic(..., "default")`.
     if dt_compressional <= 0.0 {
         return 0.0;
     }
-    (1200.0 * (-0.036 * dt_compressional).exp() * 1000.0).max(0.0)
+    10f64.powf(6.0 - dt_compressional.log10())
 }
 
 pub fn tensile_strength_from_ucs(ucs: f64, ratio: f64) -> f64 {

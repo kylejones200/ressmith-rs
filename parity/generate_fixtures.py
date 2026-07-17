@@ -492,6 +492,393 @@ def family_econ_workflow() -> dict:
     return {"family": "econ_workflow", "cases": cases}
 
 
+def _scalar_case(name: str, op: str, inputs: dict, value, rtol: float = 1e-12, atol: float = 0.0) -> dict:
+    return {
+        "name": name,
+        "inputs": {"op": op, **inputs},
+        "expected": {"value": _scalar(float(value)) if isinstance(value, (int, float, np.floating)) else value},
+        "rtol": rtol,
+        "atol": atol,
+        "comparison": "allclose",
+    }
+
+
+def family_physics() -> dict:
+    """Golden fixtures for the reservoir-physics port.
+
+    Locks closed-form / scalar kernels that the Rust `physics::*` modules
+    transliterate. Functions with intentional API divergences (e.g. Python
+    spherical variogram at h=0 returning sill+nugget, Hubert–Willis empirical
+    vs gradient form, full mud-weight-window structs) are omitted.
+    """
+    from ressmith.primitives import (
+        coning,
+        drilling,
+        eor,
+        formation_pressure as fp,
+        geostats,
+        interference,
+        ipr,
+        pvt,
+        relative_permeability as rp,
+        rock_mechanics,
+        volumetrics,
+        well_control,
+    )
+
+    cases: list[dict] = []
+
+    # --- IPR ---
+    cases.append(_scalar_case(
+        "linear_ipr_basic", "linear_ipr",
+        {"reservoir_pressure": 5000.0, "flowing_pressure": 3000.0, "productivity_index": 1.0},
+        ipr.linear_ipr(5000.0, 3000.0, 1.0),
+    ))
+    cases.append(_scalar_case(
+        "linear_ipr_shut_in", "linear_ipr",
+        {"reservoir_pressure": 5000.0, "flowing_pressure": 5000.0, "productivity_index": 1.0},
+        ipr.linear_ipr(5000.0, 5000.0, 1.0),
+    ))
+    cases.append(_scalar_case(
+        "vogel_ipr_qmax", "vogel_ipr",
+        {"reservoir_pressure": 5000.0, "flowing_pressure": 3000.0, "max_rate": 1000.0},
+        ipr.vogel_ipr(5000.0, 3000.0, max_rate=1000.0),
+    ))
+    cases.append(_scalar_case(
+        "vogel_ipr_with_pb", "vogel_ipr",
+        {
+            "reservoir_pressure": 5000.0, "flowing_pressure": 2000.0,
+            "productivity_index": 1.0, "bubble_point_pressure": 3000.0,
+        },
+        ipr.vogel_ipr(5000.0, 2000.0, productivity_index=1.0, bubble_point_pressure=3000.0),
+    ))
+    cases.append(_scalar_case(
+        "fetkovich_ipr", "fetkovich_ipr",
+        {"reservoir_pressure": 5000.0, "flowing_pressure": 3000.0, "max_rate": 1000.0, "n": 0.5},
+        ipr.fetkovich_ipr(5000.0, 3000.0, 1000.0, 0.5),
+    ))
+    # Rust composite is sum of linear layer IPRs (Python's linear-only path).
+    layer_p, layer_j, pwf = [5000.0, 4500.0], [0.5, 0.8], 2000.0
+    cases.append(_scalar_case(
+        "composite_ipr_linear", "composite_ipr",
+        {"flowing_pressure": pwf, "layer_pressures": layer_p, "layer_productivity_indices": layer_j},
+        sum(max(0.0, j * (p - pwf)) for p, j in zip(layer_p, layer_j)),
+    ))
+
+    # --- Volumetrics ---
+    cases.append(_scalar_case(
+        "ooip", "original_oil_in_place",
+        {"area": 640.0, "net_pay": 50.0, "porosity": 0.2, "oil_saturation": 0.7, "fvf": 1.2},
+        volumetrics.original_oil_in_place(640.0, 50.0, 0.2, 0.7, 1.2),
+    ))
+    cases.append(_scalar_case(
+        "ogip", "original_gas_in_place",
+        {"area": 640.0, "net_pay": 50.0, "porosity": 0.2, "gas_saturation": 0.7, "fvf": 0.005},
+        volumetrics.original_gas_in_place(640.0, 50.0, 0.2, 0.7, 0.005),
+    ))
+    cases.append(_scalar_case(
+        "recovery_factor_water_drive", "recovery_factor",
+        {"initial_pressure": 5000.0, "abandonment_pressure": 500.0, "drive_mechanism": "water_drive"},
+        volumetrics.recovery_factor(5000.0, 500.0, "water_drive"),
+    ))
+    cases.append(_scalar_case(
+        "darcy_flow_rate", "darcy_flow_rate",
+        {
+            "permeability": 50.0, "thickness": 30.0, "pressure_drawdown": 1000.0,
+            "viscosity": 1.0, "fvf": 1.2, "drainage_radius": 1000.0,
+            "wellbore_radius": 0.25, "skin": 0.0,
+        },
+        volumetrics.darcy_flow_rate(50.0, 30.0, 1000.0, 1.0, 1.2, 1000.0, 0.25, 0.0),
+    ))
+
+    # --- Drilling ---
+    cases.append(_scalar_case(
+        "hydrostatic_pressure", "hydrostatic_pressure",
+        {"tvd": 10000.0, "mud_weight": 12.0},
+        drilling.hydrostatic_pressure(10000.0, 12.0),
+    ))
+    cases.append(_scalar_case(
+        "ecd", "equivalent_circulating_density",
+        {"mud_weight": 12.0, "annular_pressure_loss": 200.0, "tvd": 10000.0},
+        drilling.equivalent_circulating_density(12.0, 200.0, 10000.0),
+    ))
+    cases.append(_scalar_case(
+        "annular_velocity", "annular_velocity",
+        {"flow_rate_gpm": 500.0, "hole_diameter": 8.5, "pipe_od": 5.0},
+        drilling.annular_velocity(500.0, 8.5, 5.0),
+    ))
+    burst = drilling.casing_burst(5000.0, 0.0, 80000.0, 0.5, 9.625)
+    cases.append({
+        "name": "casing_burst",
+        "inputs": {
+            "op": "casing_burst",
+            "internal_pressure": 5000.0, "external_pressure": 0.0,
+            "yield_strength": 80000.0, "wall_thickness": 0.5, "od": 9.625,
+        },
+        "expected": {
+            "burst_pressure_psi": float(burst["burst_pressure_psi"]),
+            "safety_factor": float(burst["safety_factor"]),
+            "status": burst["status"],
+        },
+        "rtol": 1e-12, "atol": 0.0, "comparison": "allclose",
+    })
+    bit = drilling.bit_hydraulics(3000.0, 500.0, 500.0)
+    cases.append({
+        "name": "bit_hydraulics",
+        "inputs": {"op": "bit_hydraulics", "pump_pressure": 3000.0, "flow_rate": 500.0, "parasitic_loss": 500.0},
+        "expected": {
+            "bit_pressure_psi": float(bit["bit_pressure_psi"]),
+            "hydraulic_horsepower": float(bit["hydraulic_horsepower"]),
+            "impact_force_lbs": float(bit["impact_force_lbs"]),
+        },
+        "rtol": 1e-12, "atol": 0.0, "comparison": "allclose",
+    })
+
+    # --- Well control ---
+    fp_sidpp = well_control.formation_pressure_from_sidpp(200.0, 10.0, 10000.0)
+    cases.append(_scalar_case(
+        "formation_pressure_from_sidpp", "formation_pressure_from_sidpp",
+        {"sidpp": 200.0, "mud_weight": 10.0, "tvd": 10000.0},
+        fp_sidpp,
+    ))
+    cases.append(_scalar_case(
+        "kick_intensity", "kick_intensity",
+        {"formation_pressure": fp_sidpp, "tvd": 10000.0},
+        well_control.kick_intensity(fp_sidpp, 10000.0),
+    ))
+    cases.append(_scalar_case(
+        "kill_mud_weight", "calculate_kill_mud_weight",
+        {"formation_pressure": fp_sidpp, "tvd": 10000.0, "safety_margin": 0.5},
+        well_control.calculate_kill_mud_weight(fp_sidpp, 10000.0, safety_margin=0.5),
+    ))
+    cases.append(_scalar_case(
+        "initial_circulating_pressure", "calculate_initial_circulating_pressure",
+        {"spr": 500.0, "sidpp": 200.0},
+        well_control.calculate_initial_circulating_pressure(500.0, 200.0),
+    ))
+    cases.append(_scalar_case(
+        "final_circulating_pressure", "calculate_final_circulating_pressure",
+        {"spr": 500.0, "kill_mud_weight": 11.5, "original_mud_weight": 10.0},
+        well_control.calculate_final_circulating_pressure(500.0, 11.5, 10.0),
+    ))
+
+    # --- Geostats (h > 0 — Python spherical/linear initialize h=0 to sill+nugget) ---
+    for model, h in [("spherical", 50.0), ("spherical", 100.0),
+                     ("exponential", 50.0), ("gaussian", 50.0),
+                     ("linear", 50.0), ("power", 50.0)]:
+        val = float(geostats.variogram_model(np.array([h]), model, 100.0, 1.0, 0.1)[0])
+        cases.append(_scalar_case(
+            f"variogram_{model}_h{h:g}", "variogram_model",
+            {"model": model, "h": h, "range": 100.0, "sill": 1.0, "nugget": 0.1},
+            val,
+        ))
+
+    # --- Rock mechanics ---
+    cases.append(_scalar_case(
+        "youngs_modulus", "calculate_youngs_modulus",
+        {"vp": 10000.0, "vs": 5000.0, "density": 2.3},
+        rock_mechanics.calculate_youngs_modulus(10000.0, 5000.0, 2.3),
+    ))
+    cases.append(_scalar_case(
+        "poissons_ratio", "calculate_poissons_ratio",
+        {"vp": 10000.0, "vs": 5000.0},
+        rock_mechanics.calculate_poissons_ratio(10000.0, 5000.0),
+    ))
+    cases.append(_scalar_case(
+        "bulk_modulus", "calculate_bulk_modulus",
+        {"vp": 10000.0, "vs": 5000.0, "density": 2.3},
+        rock_mechanics.calculate_bulk_modulus(10000.0, 5000.0, 2.3),
+    ))
+    cases.append(_scalar_case(
+        "shear_modulus", "calculate_shear_modulus",
+        {"vs": 5000.0, "density": 2.3},
+        rock_mechanics.calculate_shear_modulus(5000.0, 2.3),
+    ))
+    cases.append(_scalar_case(
+        "sonic_to_velocity", "sonic_to_velocity",
+        {"dt": 80.0},
+        rock_mechanics.sonic_to_velocity(80.0),
+    ))
+    cases.append(_scalar_case(
+        "ucs_from_sonic", "ucs_from_sonic",
+        {"dt_compressional": 80.0},
+        rock_mechanics.ucs_from_sonic(80.0),
+    ))
+    cases.append(_scalar_case(
+        "tensile_from_ucs", "tensile_strength_from_ucs",
+        {"ucs": 5000.0, "ratio": 0.1},
+        rock_mechanics.tensile_strength_from_ucs(5000.0, 0.1),
+    ))
+
+    # --- Relative permeability ---
+    cases.append(_scalar_case(
+        "corey_kr", "corey_relative_permeability",
+        {
+            "saturation": 0.4, "saturation_irreducible": 0.2,
+            "saturation_residual": 0.2, "exponent": 2.0, "endpoint": 1.0,
+        },
+        float(rp.corey_relative_permeability(np.array([0.4]), 0.2, 0.2, 2.0, 1.0)[0]),
+    ))
+    cases.append(_scalar_case(
+        "let_kr", "let_relative_permeability",
+        {
+            "saturation": 0.4, "saturation_irreducible": 0.2,
+            "saturation_residual": 0.2, "l": 2.0, "e": 1.0, "t": 2.0, "endpoint": 1.0,
+        },
+        float(rp.let_relative_permeability(np.array([0.4]), 0.2, 0.2, 2.0, 1.0, 2.0, 1.0)[0]),
+    ))
+    ow = rp.calculate_oil_water_relative_permeability(np.array([0.35]), 0.2, 0.2)
+    cases.append({
+        "name": "oil_water_corey_pair",
+        "inputs": {
+            "op": "oil_water_corey_pair",
+            "water_saturation": 0.35,
+            "oil_saturation_irreducible": 0.2,
+            "water_saturation_residual": 0.2,
+            "n_w": 2.0, "n_o": 2.0,
+        },
+        "expected": {"krw": float(ow["krw"][0]), "kro": float(ow["kro"][0])},
+        "rtol": 1e-12, "atol": 0.0, "comparison": "allclose",
+    })
+
+    # --- Coning / EOR / interference ---
+    cases.append(_scalar_case(
+        "meyer_gardner", "meyer_gardner_critical_rate",
+        {
+            "oil_density": 50.0, "water_density": 62.4, "permeability": 100.0,
+            "reservoir_thickness": 50.0, "well_completion_interval": 20.0,
+            "oil_viscosity": 1.0, "fvf": 1.2,
+        },
+        coning.meyer_gardner_critical_rate(50.0, 62.4, 100.0, 50.0, 20.0, 1.0, 1.2),
+    ))
+    cases.append(_scalar_case(
+        "coning_index", "coning_index",
+        {"production_rate": 500.0, "critical_rate": 200.0},
+        coning.calculate_coning_index(500.0, 200.0),
+    ))
+    for pattern in ["five_spot", "line_drive", "peripheral"]:
+        cases.append(_scalar_case(
+            f"areal_sweep_{pattern}", "areal_sweep_efficiency",
+            {"pattern_type": pattern, "mobility_ratio": 2.0, "pore_volumes_injected": 0.5},
+            eor.calculate_areal_sweep_efficiency(pattern, 2.0, 0.5),
+        ))
+    cases.append(_scalar_case(
+        "displacement_efficiency", "displacement_efficiency",
+        {"oil_saturation_initial": 0.7, "oil_saturation_residual": 0.25},
+        eor.calculate_displacement_efficiency(0.7, 0.25),
+    ))
+    cases.append(_scalar_case(
+        "vertical_sweep", "vertical_sweep_efficiency",
+        {"mobility_ratio": 2.0, "permeability_variation": 0.5, "pore_volumes_injected": 0.5},
+        eor.calculate_vertical_sweep_efficiency(2.0, 0.5, 0.5),
+    ))
+    cases.append(_scalar_case(
+        "injection_efficiency", "injection_efficiency",
+        {"injection_rate": 1000.0, "production_rate": 800.0, "vrr": 1.0},
+        eor.calculate_injection_efficiency(1000.0, 800.0, 1.0),
+    ))
+    cases.append(_scalar_case(
+        "well_distance", "well_distance_ft",
+        {"lat1": 29.0, "lon1": -95.0, "lat2": 29.01, "lon2": -95.01},
+        interference.calculate_well_distance(29.0, -95.0, 29.01, -95.01),
+    ))
+    # FVF is unused in the Python formula; Rust omits it. Same numbers.
+    cases.append(_scalar_case(
+        "drainage_radius", "drainage_radius",
+        {
+            "permeability": 50.0, "porosity": 0.15, "total_compressibility": 1e-5,
+            "production_time": 365.0, "viscosity": 1.0,
+        },
+        interference.estimate_drainage_radius(50.0, 0.15, 1e-5, 365.0, 1.0),
+    ))
+    cases.append(_scalar_case(
+        "interference_factor_overlap", "interference_factor",
+        {"distance": 500.0, "drainage_radius_1": 400.0, "drainage_radius_2": 400.0},
+        float(interference.calculate_interference_factor(500.0, 400.0, 400.0)),
+    ))
+    cases.append(_scalar_case(
+        "interference_factor_none", "interference_factor",
+        {"distance": 2000.0, "drainage_radius_1": 500.0, "drainage_radius_2": 500.0},
+        float(interference.calculate_interference_factor(2000.0, 500.0, 500.0)),
+    ))
+    cases.append(_scalar_case(
+        "production_interference_pct", "production_interference_percent",
+        {"distance": 500.0, "drainage_radius_1": 400.0, "drainage_radius_2": 400.0},
+        float(interference.estimate_production_interference(500.0, 400.0, 400.0)),
+    ))
+
+    # --- Formation pressure ---
+    ob = fp.estimate_overburden_from_depth(10000.0, 0.0, 2.31)
+    cases.append({
+        "name": "overburden_from_depth",
+        "inputs": {"op": "estimate_overburden_from_depth", "depth": 10000.0, "water_depth": 0.0, "average_density": 2.31},
+        "expected": {
+            "overburden_pressure_psi": float(ob["overburden_pressure_psi"]),
+            "gradient_psi_ft": float(ob["gradient_psi_ft"]),
+            "equivalent_mud_weight_ppg": float(ob["equivalent_mud_weight_ppg"]),
+        },
+        "rtol": 1e-12, "atol": 0.0, "comparison": "allclose",
+    })
+    cases.append(_scalar_case(
+        "normal_compaction_trend", "normal_compaction_trend",
+        {"depth": 5000.0, "surface_porosity": 0.4, "compaction_constant": 0.0003},
+        fp.normal_compaction_trend(5000.0, 0.4, 0.0003),
+    ))
+    # Python rounds the dict fields; lock the underlying unrounded values so
+    # Rust (which does not re-round) matches bit-for-bit.
+    observed, normal, ob_grad, p_normal, exp = 1.0, 1.0, 1.0, 0.465, 3.0
+    ratio = abs(observed / normal)
+    ppg_raw = ob_grad - (ob_grad - p_normal) * (ratio**exp)
+    depth = 10000.0
+    cases.append({
+        "name": "eatons_method",
+        "inputs": {
+            "op": "eatons_method",
+            "observed_parameter": observed, "normal_parameter": normal,
+            "overburden_gradient": ob_grad, "depth": depth,
+            "normal_pressure_gradient": p_normal, "exponent": exp,
+        },
+        "expected": {
+            "pore_pressure_gradient_psi_ft": ppg_raw,
+            "equivalent_mud_weight_ppg": ppg_raw / 0.052,
+            "pore_pressure_psi": ppg_raw * depth,
+        },
+        "rtol": 1e-12, "atol": 0.0, "comparison": "allclose",
+    })
+    # Sanity: generator still exercises the Python path.
+    assert abs(fp.eatons_method(observed, normal, ob_grad, p_normal, exp)[
+        "pore_pressure_gradient_psi_ft"
+    ] - ppg_raw) < 1e-9
+
+    # --- PVT closed forms (not the full calculate_pvt_properties bundle —
+    # Rust hard-codes mug/muw differently from Python's Lee-Gonzalez path). ---
+    cases.append(_scalar_case(
+        "standing_rs", "standing_rs",
+        {"pressure": 5000.0, "temperature": 200.0, "api_gravity": 30.0, "gas_gravity": 0.65},
+        pvt.standing_rs(5000.0, 200.0, 30.0, 0.65),
+    ))
+    cases.append(_scalar_case(
+        "standing_bo", "standing_bo",
+        {"rs": 800.0, "temperature": 200.0, "api_gravity": 30.0, "gas_gravity": 0.65},
+        pvt.standing_bo(800.0, 200.0, 30.0, 0.65),
+    ))
+    cases.append(_scalar_case(
+        "gas_z_factor", "gas_z_factor",
+        {"pressure": 5000.0, "temperature": 200.0, "gas_gravity": 0.65},
+        pvt.gas_z_factor(5000.0, 200.0, 0.65),
+    ))
+    cases.append(_scalar_case(
+        "vasquez_beggs_rs", "vasquez_beggs_rs",
+        {
+            "pressure": 5000.0, "temperature": 200.0, "api_gravity": 30.0,
+            "gas_gravity": 0.65, "pressure_sep": 100.0, "temperature_sep": 60.0,
+        },
+        pvt.vasquez_beggs_rs(5000.0, 200.0, 30.0, 0.65, pressure_sep=100.0, temperature_sep=60.0),
+    ))
+
+    return {"family": "physics", "cases": cases}
+
+
 FAMILIES = {
     "arps_rates": family_arps_rates,
     "arps_cums": family_arps_cums,
@@ -505,6 +892,7 @@ FAMILIES = {
     "preprocess": family_preprocess,
     "workflow": family_workflow,
     "econ_workflow": family_econ_workflow,
+    "physics": family_physics,
 }
 
 

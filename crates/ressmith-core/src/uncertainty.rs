@@ -150,6 +150,11 @@ pub fn monte_carlo_forecast(
     uncertainty: Option<&HashMap<String, ParamUncertainty>>,
     seed: u64,
 ) -> Result<MonteCarloForecast, CoreError> {
+    if n_samples == 0 {
+        return Err(CoreError::InvalidInput(
+            "monte_carlo_forecast requires n_samples >= 1".into(),
+        ));
+    }
     let base_params = params_of(model);
     let base_rates = model.rate_at(t_days)?;
     let mut rng = ChaCha8Rng::seed_from_u64(seed);
@@ -206,7 +211,7 @@ pub fn monte_carlo_forecast(
     let mut p10 = Vec::with_capacity(n_points);
     let mut p50 = Vec::with_capacity(n_points);
     let mut p90 = Vec::with_capacity(n_points);
-    let mut column = vec![0.0; n_samples.max(1)];
+    let mut column = vec![0.0; n_samples];
     for j in 0..n_points {
         for (i, sample) in samples.iter().enumerate() {
             column[i] = sample[j];
@@ -243,4 +248,20 @@ pub fn percentile_sorted(sorted: &[f64], q: f64) -> f64 {
         return sorted[n - 1];
     }
     sorted[lower] * (1.0 - frac) + sorted[lower + 1] * frac
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::{ArpsExponential, DeclineModel};
+
+    #[test]
+    fn rejects_zero_samples() {
+        let model = DeclineModel::ArpsExponential(ArpsExponential {
+            qi: 100.0,
+            di: 0.01,
+        });
+        let err = monte_carlo_forecast(&model, &[0.0, 30.0], 0, None, 1).unwrap_err();
+        assert!(err.to_string().contains("n_samples"));
+    }
 }

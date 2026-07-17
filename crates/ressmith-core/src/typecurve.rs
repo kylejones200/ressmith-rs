@@ -85,7 +85,7 @@ pub fn match_type_curve(
             Bound::new(0.1 * qi_guess, 10.0 * qi_guess),
             Bound::new(1e-5, 1.0),
         ];
-        let result = minimize(objective, &[qi_guess, di_guess], &bounds, 400);
+        let result = minimize(objective, &[qi_guess, di_guess], &bounds, 400)?;
         if result.fx.is_finite() && result.fx < best_error {
             best_error = result.fx;
             let matched_curve =
