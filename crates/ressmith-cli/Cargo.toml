@@ -12,6 +12,8 @@ name = "ressmith"
 path = "src/main.rs"
 
 [dependencies]
+ressmith-core = { workspace = true }
 ressmith-flow = { workspace = true }
 anyhow = { workspace = true }
 clap = { workspace = true }
+serde_json = { workspace = true }

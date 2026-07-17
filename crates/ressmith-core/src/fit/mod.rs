@@ -39,7 +39,9 @@ pub enum FitMethod {
     Optimizer,
     /// Optimizer did not converge, but its candidate beat the grid on SSE.
     OptimizerRecovered,
-    /// Grid search result (optimizer absent, non-finite, or beaten).
+    /// Grid-search result won (optimizer absent, non-finite, or beaten).
+    /// When the optimizer is enabled, the grid winner is Nelder-Mead
+    /// polished, so parameters may sit off the raw grid lattice.
     GridFallback,
     /// Closed-form fit (linear least squares, composite variants).
     ClosedForm,

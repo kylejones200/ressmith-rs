@@ -586,7 +586,9 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "ressmith-core",
  "ressmith-flow",
+ "serde_json",
 ]
 
 [[package]]
