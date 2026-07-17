@@ -1,0 +1,15 @@
+[package]
+name = "ressmith-py"
+description = "PyO3 bindings for the ressmith engine (built in milestone M5)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[lib]
+name = "ressmith_engine"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ressmith-flow = { workspace = true }

@@ -1,0 +1,17 @@
+[package]
+name = "ressmith-cli"
+description = "ressmith command-line interface"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "ressmith"
+path = "src/main.rs"
+
+[dependencies]
+ressmith-flow = { workspace = true }
+anyhow = { workspace = true }
+clap = { workspace = true }
