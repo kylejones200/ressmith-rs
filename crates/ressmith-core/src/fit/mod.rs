@@ -113,10 +113,7 @@ pub struct FitOutcome {
 }
 
 fn sse(pred: &[f64], q: &[f64]) -> f64 {
-    pred.iter()
-        .zip(q)
-        .map(|(p, o)| (o - p) * (o - p))
-        .sum()
+    pred.iter().zip(q).map(|(p, o)| (o - p) * (o - p)).sum()
 }
 
 fn validate_series(t: &[f64], q: &[f64]) -> Result<(), CoreError> {
@@ -196,7 +193,11 @@ where
 
     match candidate {
         Some((x, fx, converged)) if fx <= grid_sse => {
-            let method = if converged { FitMethod::Optimizer } else { FitMethod::OptimizerRecovered };
+            let method = if converged {
+                FitMethod::Optimizer
+            } else {
+                FitMethod::OptimizerRecovered
+            };
             (x, fx, method)
         }
         _ => (grid_x, grid_sse, FitMethod::GridFallback),
@@ -317,7 +318,11 @@ fn fit_arps_hyperbolic(t: &[f64], q: &[f64], opts: &FitOptions) -> Result<FitOut
         |obj| scan_grid(&ranges, obj, default_x.clone()),
     );
     Ok(FitOutcome {
-        model: DeclineModel::ArpsHyperbolic(ArpsHyperbolic { qi: x[0], di: x[1], b: x[2] }),
+        model: DeclineModel::ArpsHyperbolic(ArpsHyperbolic {
+            qi: x[0],
+            di: x[1],
+            b: x[2],
+        }),
         sse: fx,
         method,
         warnings: Vec::new(),
@@ -356,15 +361,16 @@ fn fit_power_law(t: &[f64], q: &[f64], opts: &FitOptions) -> Result<FitOutcome, 
         linspace(1e-4, 1.0, 20),
         linspace(0.1, 1.5, 15),
     ];
-    let (x, fx, method) = optimize_with_recovery(
-        objective,
-        x0.clone(),
-        ModelKind::PowerLaw,
-        opts,
-        |obj| scan_grid(&ranges, obj, x0.clone()),
-    );
+    let (x, fx, method) =
+        optimize_with_recovery(objective, x0.clone(), ModelKind::PowerLaw, opts, |obj| {
+            scan_grid(&ranges, obj, x0.clone())
+        });
     Ok(FitOutcome {
-        model: DeclineModel::PowerLaw(PowerLaw { qi: x[0], di: x[1], n: x[2] }),
+        model: DeclineModel::PowerLaw(PowerLaw {
+            qi: x[0],
+            di: x[1],
+            n: x[2],
+        }),
         sse: fx,
         method,
         warnings: Vec::new(),
@@ -380,15 +386,16 @@ fn fit_duong(t: &[f64], q: &[f64], opts: &FitOptions) -> Result<FitOutcome, Core
         linspace(1e-4, 2.0, 20),
         linspace(0.1, 1.5, 15),
     ];
-    let (x, fx, method) = optimize_with_recovery(
-        objective,
-        x0.clone(),
-        ModelKind::Duong,
-        opts,
-        |obj| scan_grid(&ranges, obj, x0.clone()),
-    );
+    let (x, fx, method) =
+        optimize_with_recovery(objective, x0.clone(), ModelKind::Duong, opts, |obj| {
+            scan_grid(&ranges, obj, x0.clone())
+        });
     Ok(FitOutcome {
-        model: DeclineModel::Duong(Duong { qi: x[0], a: x[1], m: x[2] }),
+        model: DeclineModel::Duong(Duong {
+            qi: x[0],
+            a: x[1],
+            m: x[2],
+        }),
         sse: fx,
         method,
         warnings: Vec::new(),
@@ -400,8 +407,12 @@ fn fit_stretched_exponential(
     q: &[f64],
     opts: &FitOptions,
 ) -> Result<FitOutcome, CoreError> {
-    let objective =
-        |x: &[f64]| sse(&advanced::stretched_exponential_rate(t, x[0], x[1], x[2], 0.0), q);
+    let objective = |x: &[f64]| {
+        sse(
+            &advanced::stretched_exponential_rate(t, x[0], x[1], x[2], 0.0),
+            q,
+        )
+    };
     let g = initial_guess_hyperbolic(t, q);
     let t_last = t[t.len() - 1];
     let x0 = vec![g.qi, t_last * 0.5, 0.5];
@@ -447,7 +458,11 @@ fn fit_linear(t: &[f64], q: &[f64]) -> Result<FitOutcome, CoreError> {
 /// `t_switch = 0.67 * t_span`, `di_exp = di` guess.
 fn fit_hyperbolic_to_exponential(t: &[f64], q: &[f64]) -> Result<FitOutcome, CoreError> {
     let g = initial_guess_hyperbolic(t, q);
-    let t_span = if t.len() > 1 { t[t.len() - 1] - t[0] } else { 1.0 };
+    let t_span = if t.len() > 1 {
+        t[t.len() - 1] - t[0]
+    } else {
+        1.0
+    };
     let params = HyperbolicToExponential {
         qi: g.qi,
         di: g.di,
@@ -455,8 +470,14 @@ fn fit_hyperbolic_to_exponential(t: &[f64], q: &[f64]) -> Result<FitOutcome, Cor
         t_switch: t_span * 0.67,
         di_exp: g.di,
     };
-    let pred =
-        crate::models::switch::hyperbolic_to_exponential_rate(t, params.qi, params.di, params.b, params.t_switch, params.di_exp)?;
+    let pred = crate::models::switch::hyperbolic_to_exponential_rate(
+        t,
+        params.qi,
+        params.di,
+        params.b,
+        params.t_switch,
+        params.di_exp,
+    )?;
     Ok(FitOutcome {
         model: DeclineModel::HyperbolicToExponential(params),
         sse: sse(&pred, q),
@@ -516,8 +537,15 @@ fn fit_fixed_terminal(
         }
     };
 
-    let params = FixedTerminalDecline { qi, di, b, t_switch, di_terminal: terminal_decline_monthly };
-    let pred = variants::fixed_terminal_decline_rate(t, qi, di, b, t_switch, terminal_decline_monthly)?;
+    let params = FixedTerminalDecline {
+        qi,
+        di,
+        b,
+        t_switch,
+        di_terminal: terminal_decline_monthly,
+    };
+    let pred =
+        variants::fixed_terminal_decline_rate(t, qi, di, b, t_switch, terminal_decline_monthly)?;
     Ok(FitOutcome {
         model: DeclineModel::FixedTerminalDecline(params),
         sse: sse(&pred, q),

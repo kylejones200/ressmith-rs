@@ -157,7 +157,7 @@ impl ArpsHarmonic {
 }
 
 fn require_positive(name: &str, value: f64) -> Result<(), CoreError> {
-    if !(value > 0.0) {
+    if value <= 0.0 || value.is_nan() {
         return Err(CoreError::InvalidParameter(format!(
             "{name} must be positive, got {value}"
         )));
@@ -214,12 +214,12 @@ impl RateModel for DeclineModel {
             DeclineModel::LinearDecline(p) => Ok(variants::linear_rate(t_days, p.q0, p.m)),
             DeclineModel::PowerLaw(p) => Ok(advanced::power_law_rate(t_days, p.qi, p.di, p.n, 0.0)),
             DeclineModel::Duong(p) => Ok(advanced::duong_rate(t_days, p.qi, p.a, p.m, 0.0)),
-            DeclineModel::StretchedExponential(p) => {
-                Ok(advanced::stretched_exponential_rate(t_days, p.qi, p.tau, p.beta, 0.0))
-            }
-            DeclineModel::HyperbolicToExponential(p) => {
-                switch::hyperbolic_to_exponential_rate(t_days, p.qi, p.di, p.b, p.t_switch, p.di_exp)
-            }
+            DeclineModel::StretchedExponential(p) => Ok(advanced::stretched_exponential_rate(
+                t_days, p.qi, p.tau, p.beta, 0.0,
+            )),
+            DeclineModel::HyperbolicToExponential(p) => switch::hyperbolic_to_exponential_rate(
+                t_days, p.qi, p.di, p.b, p.t_switch, p.di_exp,
+            ),
             DeclineModel::FixedTerminalDecline(p) => variants::fixed_terminal_decline_rate(
                 t_days,
                 p.qi,

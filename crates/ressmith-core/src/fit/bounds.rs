@@ -15,6 +15,10 @@ impl Bound {
         Self { lower, upper }
     }
 
+    // Not f64::clamp: max/min maps NaN to the lower bound, which keeps a
+    // Nelder-Mead vertex alive after a non-finite excursion instead of
+    // propagating NaN through the simplex.
+    #[allow(clippy::manual_clamp)]
     pub fn clamp(&self, value: f64) -> f64 {
         value.max(self.lower).min(self.upper)
     }

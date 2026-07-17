@@ -33,21 +33,34 @@ impl Segment {
         t_start: f64,
         t_end: f64,
     ) -> Result<Self, CoreError> {
-        if !(qi > 0.0) {
-            return Err(CoreError::InvalidParameter(format!("qi must be positive, got {qi}")));
+        if qi <= 0.0 || qi.is_nan() {
+            return Err(CoreError::InvalidParameter(format!(
+                "qi must be positive, got {qi}"
+            )));
         }
-        if !(di > 0.0) {
-            return Err(CoreError::InvalidParameter(format!("di must be positive, got {di}")));
+        if di <= 0.0 || di.is_nan() {
+            return Err(CoreError::InvalidParameter(format!(
+                "di must be positive, got {di}"
+            )));
         }
         if !(0.0..=2.0).contains(&b) {
-            return Err(CoreError::InvalidParameter(format!("b must be in [0, 2], got {b}")));
+            return Err(CoreError::InvalidParameter(format!(
+                "b must be in [0, 2], got {b}"
+            )));
         }
         if t_end <= t_start {
             return Err(CoreError::InvalidParameter(format!(
                 "segment end ({t_end}) must be after start ({t_start})"
             )));
         }
-        Ok(Self { kind, qi, di, b, t_start, t_end })
+        Ok(Self {
+            kind,
+            qi,
+            di,
+            b,
+            t_start,
+            t_end,
+        })
     }
 
     /// Rates at day offsets local to the segment start.
@@ -101,9 +114,7 @@ pub fn check_continuity(
     tolerance: f64,
 ) -> Result<(), String> {
     let t1_local = t_transition - first.t_start;
-    let q1_end = first
-        .rate_local(&[t1_local])
-        .map_err(|e| e.to_string())?[0];
+    let q1_end = first.rate_local(&[t1_local]).map_err(|e| e.to_string())?[0];
     let q2_start = second.rate_local(&[0.0]).map_err(|e| e.to_string())?[0];
 
     let abs_tolerance = q1_end.max(q2_start) * tolerance;

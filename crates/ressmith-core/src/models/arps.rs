@@ -14,7 +14,13 @@ pub fn exponential_rate(t: &[f64], qi: f64, di: f64, t0: f64) -> Vec<f64> {
 }
 
 /// q(t) = qi / (1 + b*di*(t - t0))^(1/b), routing to exponential/harmonic near b=0/1.
-pub fn hyperbolic_rate(t: &[f64], qi: f64, di: f64, b: f64, t0: f64) -> Result<Vec<f64>, CoreError> {
+pub fn hyperbolic_rate(
+    t: &[f64],
+    qi: f64,
+    di: f64,
+    b: f64,
+    t0: f64,
+) -> Result<Vec<f64>, CoreError> {
     if b <= 0.0 || b > 1.0 {
         return Err(CoreError::InvalidParameter(
             "b-factor must be between 0 and 1".into(),

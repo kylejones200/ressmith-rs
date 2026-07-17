@@ -28,7 +28,11 @@ fn ramp_aware_qi(qv: &[f64]) -> f64 {
 pub fn initial_guess_exponential(t: &[f64], q: &[f64]) -> ArpsGuess {
     let (tv, qv) = valid_points(t, q);
     if qv.is_empty() {
-        return ArpsGuess { qi: 1.0, di: 0.01, b: 0.0 };
+        return ArpsGuess {
+            qi: 1.0,
+            di: 0.01,
+            b: 0.0,
+        };
     }
     let qi = ramp_aware_qi(&qv);
     let di = if qv.len() >= 2 {
@@ -49,7 +53,11 @@ pub fn initial_guess_exponential(t: &[f64], q: &[f64]) -> ArpsGuess {
 pub fn initial_guess_hyperbolic(t: &[f64], q: &[f64]) -> ArpsGuess {
     let (tv, qv) = valid_points(t, q);
     if qv.is_empty() {
-        return ArpsGuess { qi: 1.0, di: 0.01, b: 0.5 };
+        return ArpsGuess {
+            qi: 1.0,
+            di: 0.01,
+            b: 0.5,
+        };
     }
     let qi = ramp_aware_qi(&qv);
     let di = if qv.len() >= 2 {
@@ -70,7 +78,11 @@ pub fn initial_guess_hyperbolic(t: &[f64], q: &[f64]) -> ArpsGuess {
 pub fn initial_guess_harmonic(t: &[f64], q: &[f64]) -> ArpsGuess {
     let (tv, qv) = valid_points(t, q);
     if qv.is_empty() {
-        return ArpsGuess { qi: 1.0, di: 0.01, b: 1.0 };
+        return ArpsGuess {
+            qi: 1.0,
+            di: 0.01,
+            b: 1.0,
+        };
     }
     let qi = ramp_aware_qi(&qv);
     let di = if qv.len() >= 2 {

@@ -19,6 +19,9 @@ pub fn power_law_rate(t: &[f64], qi: f64, di: f64, n: f64, t0: f64) -> Vec<f64> 
 /// q(t) = qi * dt^(-m) * exp(a * (dt^(1-m) - 1) / (1-m)), dt floored at
 /// 1e-6, m clamped to [0.001, 0.999].
 pub fn duong_rate(t: &[f64], qi: f64, a: f64, m: f64, t0: f64) -> Vec<f64> {
+    // Not f64::clamp: min-then-max maps a NaN m to 0.999 exactly like the
+    // Python `max(min(m, 0.999), 0.001)`; clamp would propagate NaN.
+    #[allow(clippy::manual_clamp)]
     let m_safe = m.min(0.999).max(0.001);
     t.iter()
         .map(|&ti| {

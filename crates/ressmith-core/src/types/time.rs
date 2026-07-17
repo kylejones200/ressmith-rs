@@ -24,7 +24,9 @@ impl Frequency {
         match alias {
             "D" | "daily" => Ok(Frequency::Daily),
             "ME" | "M" | "month_end" => Ok(Frequency::MonthEnd),
-            other => Err(CoreError::TimeGrid(format!("unsupported frequency: {other}"))),
+            other => Err(CoreError::TimeGrid(format!(
+                "unsupported frequency: {other}"
+            ))),
         }
     }
 }
@@ -64,7 +66,9 @@ impl TimeGrid {
         let mut current = last_day_of_month(start.year(), start.month())
             .ok_or_else(|| CoreError::TimeGrid("invalid start date".into()))?;
         if start > current {
-            return Err(CoreError::TimeGrid("start date beyond its month end".into()));
+            return Err(CoreError::TimeGrid(
+                "start date beyond its month end".into(),
+            ));
         }
         for _ in 0..periods {
             dates.push(current);
@@ -96,7 +100,10 @@ impl TimeGrid {
                 ));
             }
         }
-        Ok(Self { origin, offsets_days })
+        Ok(Self {
+            origin,
+            offsets_days,
+        })
     }
 
     /// Grid from raw day offsets (already validated increasing).
@@ -108,7 +115,10 @@ impl TimeGrid {
                 ));
             }
         }
-        Ok(Self { origin, offsets_days })
+        Ok(Self {
+            origin,
+            offsets_days,
+        })
     }
 
     /// The calendar dates of this grid (offsets rounded to whole days).
@@ -144,7 +154,11 @@ impl TimeGrid {
 }
 
 fn last_day_of_month(year: i32, month: u32) -> Option<NaiveDate> {
-    let (next_year, next_month) = if month == 12 { (year + 1, 1) } else { (year, month + 1) };
+    let (next_year, next_month) = if month == 12 {
+        (year + 1, 1)
+    } else {
+        (year, month + 1)
+    };
     NaiveDate::from_ymd_opt(next_year, next_month, 1)?.pred_opt()
 }
 

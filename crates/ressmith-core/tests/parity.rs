@@ -57,7 +57,9 @@ fn f64s(value: &Value) -> Vec<f64> {
 }
 
 fn f(value: &Value, key: &str) -> f64 {
-    value[key].as_f64().unwrap_or_else(|| panic!("missing {key}"))
+    value[key]
+        .as_f64()
+        .unwrap_or_else(|| panic!("missing {key}"))
 }
 
 fn assert_allclose(actual: &[f64], expected: &[f64], rtol: f64, atol: f64, label: &str) {
@@ -88,7 +90,9 @@ fn model_rate(inputs: &Value, t: &[f64]) -> Vec<f64> {
             arps::hyperbolic_rate(t, f(inputs, "qi"), f(inputs, "di"), f(inputs, "b"), 0.0).unwrap()
         }
         "arps_harmonic" => arps::harmonic_rate(t, f(inputs, "qi"), f(inputs, "di"), 0.0),
-        "power_law" => advanced::power_law_rate(t, f(inputs, "qi"), f(inputs, "di"), f(inputs, "n"), 0.0),
+        "power_law" => {
+            advanced::power_law_rate(t, f(inputs, "qi"), f(inputs, "di"), f(inputs, "n"), 0.0)
+        }
         "duong" => advanced::duong_rate(t, f(inputs, "qi"), f(inputs, "a"), f(inputs, "m"), 0.0),
         "stretched_exponential" => advanced::stretched_exponential_rate(
             t,
@@ -149,7 +153,10 @@ fn check_fit_case(case: &Case) {
     let q = f64s(&case.inputs["q"]);
     let kind = ModelKind::parse(case.inputs["model"].as_str().unwrap()).unwrap();
     let grid_only = case.inputs["grid_only"].as_bool().unwrap_or(false);
-    let opts = FitOptions { use_optimizer: !grid_only, ..FitOptions::default() };
+    let opts = FitOptions {
+        use_optimizer: !grid_only,
+        ..FitOptions::default()
+    };
     let outcome = fit_decline(kind, &t, &q, &opts).unwrap();
 
     match case.comparison.as_str() {

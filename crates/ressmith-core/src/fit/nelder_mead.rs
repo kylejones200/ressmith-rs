@@ -73,7 +73,11 @@ where
     for _ in 0..max_iters {
         // Order vertices by objective value (NaN sorts last).
         let mut order: Vec<usize> = (0..=n).collect();
-        order.sort_by(|&a, &b| fvals[a].partial_cmp(&fvals[b]).unwrap_or(std::cmp::Ordering::Greater));
+        order.sort_by(|&a, &b| {
+            fvals[a]
+                .partial_cmp(&fvals[b])
+                .unwrap_or(std::cmp::Ordering::Greater)
+        });
         let simplex_sorted: Vec<Vec<f64>> = order.iter().map(|&i| simplex[i].clone()).collect();
         let fvals_sorted: Vec<f64> = order.iter().map(|&i| fvals[i]).collect();
         simplex = simplex_sorted;
@@ -88,7 +92,9 @@ where
                     .fold(0.0, f64::max)
             })
             .fold(0.0, f64::max);
-        if f_spread <= F_TOL * (1.0 + fvals[0].abs()) && x_spread <= X_TOL * (1.0 + norm(&simplex[0])) {
+        if f_spread <= F_TOL * (1.0 + fvals[0].abs())
+            && x_spread <= X_TOL * (1.0 + norm(&simplex[0]))
+        {
             converged = true;
             break;
         }
@@ -142,9 +148,10 @@ where
                 fvals[n] = f_contracted;
             } else {
                 // Shrink toward the best vertex.
+                let best = simplex[0].clone();
                 for i in 1..=n {
-                    for j in 0..n {
-                        simplex[i][j] = simplex[0][j] + SIGMA * (simplex[i][j] - simplex[0][j]);
+                    for (j, &best_j) in best.iter().enumerate() {
+                        simplex[i][j] = best_j + SIGMA * (simplex[i][j] - best_j);
                     }
                     project(&mut simplex[i], bounds);
                     fvals[i] = f(&simplex[i]);
@@ -154,7 +161,11 @@ where
     }
 
     let mut order: Vec<usize> = (0..=n).collect();
-    order.sort_by(|&a, &b| fvals[a].partial_cmp(&fvals[b]).unwrap_or(std::cmp::Ordering::Greater));
+    order.sort_by(|&a, &b| {
+        fvals[a]
+            .partial_cmp(&fvals[b])
+            .unwrap_or(std::cmp::Ordering::Greater)
+    });
     NelderMeadResult {
         x: simplex[order[0]].clone(),
         fx: fvals[order[0]],
