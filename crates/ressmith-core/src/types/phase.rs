@@ -21,11 +21,23 @@ impl Phase {
 
 /// Per-phase optional values (prices, yields, forecasts). Replaces the
 /// Python `dict[str, float]` phase maps.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PhaseMap<T> {
     pub oil: Option<T>,
     pub gas: Option<T>,
     pub water: Option<T>,
+}
+
+// Manual impl: `derive(Default)` would needlessly require `T: Default`
+// even though every field is an Option.
+impl<T> Default for PhaseMap<T> {
+    fn default() -> Self {
+        Self {
+            oil: None,
+            gas: None,
+            water: None,
+        }
+    }
 }
 
 impl<T> PhaseMap<T> {

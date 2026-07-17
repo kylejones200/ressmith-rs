@@ -87,7 +87,9 @@ impl RateSeries {
 pub struct Forecast {
     pub grid: TimeGrid,
     pub rate: Vec<f64>,
-    pub model: crate::models::DeclineModel,
+    /// The fitted model that produced this forecast; None for profiles
+    /// with no single-model parameterization (segmented, ensembles).
+    pub model: Option<crate::models::DeclineModel>,
     pub phase: Phase,
     pub intervals: Option<ForecastIntervals>,
 }

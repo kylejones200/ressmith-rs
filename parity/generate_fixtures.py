@@ -401,6 +401,97 @@ def family_preprocess() -> dict:
     return {"family": "preprocess", "cases": cases}
 
 
+def family_workflow() -> dict:
+    """End-to-end fit_forecast differential: the Rust flow crate must
+    (a) SSE-dominate the Python fit, and (b) reproduce the Python forecast
+    values and DATES exactly when given the Python parameters — locking
+    TimeGrid::forecast_grid to pandas date_range semantics."""
+    import pandas as pd
+    from ressmith.workflows.core import fit_forecast
+
+    epoch = np.datetime64("1970-01-01")
+    cases = []
+    for seed in [0, 5]:
+        t, q = synthetic_series(seed, n=30)
+        start = pd.Timestamp("2020-01-31")
+        dates = start + pd.to_timedelta(t, unit="D")
+        data = pd.DataFrame({"oil": q}, index=pd.DatetimeIndex(dates))
+        for model in ["arps_hyperbolic", "arps_exponential"]:
+            for freq in ["D", "ME"]:
+                forecast, params = fit_forecast(
+                    data, model_name=model, horizon=12, frequency=freq
+                )
+                pred = dc.arps_hyperbolic(t, params["qi"], params["di"], params["b"]) \
+                    if model == "arps_hyperbolic" \
+                    else dc.arps_exponential(t, params["qi"], params["di"])
+                sse = float(np.sum((q - pred) ** 2))
+                forecast_days = [
+                    int((np.datetime64(d.date()) - epoch) / np.timedelta64(1, "D"))
+                    for d in forecast.yhat.index
+                ]
+                cases.append({
+                    "name": f"workflow_{model}_{freq}_seed{seed}",
+                    "inputs": {
+                        "model": model,
+                        "frequency": freq,
+                        "horizon": 12,
+                        "start_date": "2020-01-31",
+                        "t": _tolist(t),
+                        "q": _tolist(q),
+                    },
+                    "expected": {
+                        "params": {k: float(v) for k, v in params.items()},
+                        "sse": sse,
+                        "forecast_epoch_days": forecast_days,
+                        "yhat": _tolist(forecast.yhat.values),
+                    },
+                    "rtol": 1e-9, "atol": 0.0, "comparison": "workflow",
+                })
+    return {"family": "workflow", "cases": cases}
+
+
+def family_econ_workflow() -> dict:
+    """Cashflow/NPV/IRR/payout differential through the Python EconTask."""
+    import pandas as pd
+    from ressmith.objects.domain import EconSpec, ForecastResult
+    from ressmith.tasks.core import EconTask
+
+    rng = np.random.default_rng(3)
+    idx = pd.date_range("2024-01-31", periods=36, freq="ME")
+    rates = 400.0 * np.exp(-0.03 * np.arange(36)) * (1 + rng.normal(0, 0.02, 36))
+    cases = []
+    for name, taxes in [("no_tax", None), ("with_tax", {"severance": 0.07})]:
+        spec = EconSpec(
+            price_assumptions={"oil": 72.5},
+            opex=4000.0,
+            capex=1_500_000.0,
+            discount_rate=0.10,
+            taxes=taxes,
+            units={},
+        )
+        forecast = ForecastResult(yhat=pd.Series(rates, index=idx), metadata={})
+        result, _summary = EconTask().run(forecast, spec)
+        cases.append({
+            "name": f"econ_workflow_{name}",
+            "inputs": {
+                "rates": _tolist(rates),
+                "oil_price": 72.5,
+                "opex": 4000.0,
+                "capex": 1500000.0,
+                "discount_rate": 0.10,
+                "tax_rate": None if taxes is None else 0.07,
+            },
+            "expected": {
+                "net_cashflow": _tolist(result.cashflows["net_cashflow"].values),
+                "npv": _scalar(result.npv),
+                "irr": None if result.irr is None else float(result.irr),
+                "payout_period": None if result.payout_time is None else int(result.payout_time),
+            },
+            "rtol": 1e-9, "atol": 1e-9, "comparison": "econ_workflow",
+        })
+    return {"family": "econ_workflow", "cases": cases}
+
+
 FAMILIES = {
     "arps_rates": family_arps_rates,
     "arps_cums": family_arps_cums,
@@ -412,6 +503,8 @@ FAMILIES = {
     "irr": family_irr,
     "diagnostics": family_diagnostics,
     "preprocess": family_preprocess,
+    "workflow": family_workflow,
+    "econ_workflow": family_econ_workflow,
 }
 
 
@@ -422,9 +515,14 @@ def main() -> None:
     args = parser.parse_args()
 
     args.out.mkdir(parents=True, exist_ok=True)
+    # Flow-level (workflow) families live in a subdirectory so the core
+    # harness (which fails on unknown families) never sees them.
+    flow_families = {"workflow", "econ_workflow"}
+    (args.out / "flow").mkdir(exist_ok=True)
     for name in args.families:
         payload = FAMILIES[name]()
-        path = args.out / f"{name}.json"
+        base = args.out / "flow" if name in flow_families else args.out
+        path = base / f"{name}.json"
         path.write_text(json.dumps(payload, indent=1))
         print(f"wrote {path} ({len(payload['cases'])} cases)")
 
