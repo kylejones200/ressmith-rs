@@ -3,7 +3,7 @@
 //! Mirrors the Python `ressmith` entry point (`workflows/cli.py`) with
 //! typed flags. Reports are JSON/Markdown (no PDF — by design).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context};
 use clap::{Parser, Subcommand};
@@ -111,7 +111,7 @@ fn parse_phase(phase: &str) -> anyhow::Result<Phase> {
     }
 }
 
-fn load_single_well(input: &PathBuf) -> anyhow::Result<(String, ressmith_flow::WellFrame)> {
+fn load_single_well(input: &Path) -> anyhow::Result<(String, ressmith_flow::WellFrame)> {
     let mut wells = read_production_csv(input, &ColumnAliases::default())
         .with_context(|| format!("reading {}", input.display()))?;
     if wells.is_empty() {
@@ -128,7 +128,7 @@ fn load_single_well(input: &PathBuf) -> anyhow::Result<(String, ressmith_flow::W
 }
 
 fn cmd_fit(
-    input: &PathBuf,
+    input: &Path,
     model: &str,
     phase: &str,
     output: Option<PathBuf>,
@@ -161,12 +161,12 @@ fn cmd_fit(
 }
 
 fn cmd_forecast(
-    input: &PathBuf,
+    input: &Path,
     model: &str,
     phase: &str,
     horizon: usize,
     frequency: &str,
-    output: &PathBuf,
+    output: &Path,
 ) -> anyhow::Result<()> {
     let (_, frame) = load_single_well(input)?;
     let kind = ModelKind::parse(model)?;
@@ -182,7 +182,7 @@ fn cmd_forecast(
     Ok(())
 }
 
-fn run_batch(config_path: &PathBuf) -> anyhow::Result<(RunOutput, PathBuf)> {
+fn run_batch(config_path: &Path) -> anyhow::Result<(RunOutput, PathBuf)> {
     let config = RunConfig::from_file(config_path)
         .with_context(|| format!("loading config {}", config_path.display()))?;
     let aliases = config.data.columns.clone().unwrap_or_default();
@@ -207,7 +207,7 @@ fn run_batch(config_path: &PathBuf) -> anyhow::Result<(RunOutput, PathBuf)> {
     Ok((collect_run_output(&outcomes), config.output.dir))
 }
 
-fn cmd_report(config_path: &PathBuf) -> anyhow::Result<()> {
+fn cmd_report(config_path: &Path) -> anyhow::Result<()> {
     let (output, dir) = run_batch(config_path)?;
     write_run_output_csv(&output, &dir)?;
 
